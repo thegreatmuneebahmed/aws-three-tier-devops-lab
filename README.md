@@ -65,6 +65,8 @@ export DOCKER_SOCKET_GID="$(docker run --rm -v /var/run/docker.sock:/var/run/doc
 docker compose -p three-tier-jenkins -f compose.jenkins.yaml up -d --build
 ```
 
+If the default Jenkins mirror is unreachable, set `JENKINS_PLUGIN_MIRROR=https://archives.jenkins.io/plugins` before building.
+
 Open Jenkins at `http://127.0.0.1:18091` and complete its setup wizard using the unlock password from the controller logs. Label its sandbox executor `docker` and add a Jenkins Secret Text credential named `three-tier-demo-db-password` with a generated password. Create a **Pipeline from SCM** for the trusted Git branch and set the script path to `Jenkinsfile`. Run the default **cycle** build. Its log ends with `Cleanup verified` after checking for leftover containers, networks, and volumes. Jenkins reaches the proxy from inside its container and checks that Docker published the port on loopback. To test from the host during a persistent deployment, open `http://127.0.0.1:18089/ready`.
 
 ## LocalStack

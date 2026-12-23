@@ -1,6 +1,9 @@
 services:
   jenkins:
-    build: ./jenkins
+    build:
+      context: ./jenkins
+      args:
+        - JENKINS_PLUGIN_MIRROR
     ports:
       - "127.0.0.1:${JENKINS_PORT:-18091}:8080"
     group_add:

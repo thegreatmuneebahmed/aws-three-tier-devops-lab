@@ -11,7 +11,7 @@ RUN ldconfig && python -m pip install --no-cache-dir ansible-core==2.19.8
 
 USER jenkins
 COPY plugins.lock /usr/share/jenkins/ref/plugins.lock
-ARG JENKINS_PLUGIN_MIRROR=https://archives.jenkins.io/plugins
+ARG JENKINS_PLUGIN_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/jenkins/plugins
 RUN <<'INSTALL_PLUGINS'
 set -eu
 mkdir -p /usr/share/jenkins/ref/plugins
