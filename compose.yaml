@@ -1,0 +1,45 @@
+services:
+  web:
+    build: ./nginx
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8088}:8080"
+    networks: [web_app]
+    depends_on:
+      app:
+        condition: service_healthy
+  app:
+    build: ./app
+    environment:
+      DB_HOST: db
+      DB_NAME: demo
+      DB_USER: demo
+      DB_PASSWORD: ${DEMO_DB_PASSWORD:?Set DEMO_DB_PASSWORD for the local project}
+      DB_SSLMODE: disable
+    networks: [web_app, app_data]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/ready', timeout=5)"]
+      interval: 3s
+      timeout: 6s
+      retries: 15
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Set DEMO_DB_PASSWORD for the local project}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "demo", "-d", "demo"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+    volumes: [db_data:/var/lib/postgresql/data]
+    networks: [app_data]
+networks:
+  web_app:
+  app_data:
+    internal: true
+volumes:
+  db_data:

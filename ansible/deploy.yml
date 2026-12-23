@@ -1,0 +1,30 @@
+---
+- name: Deploy and verify the isolated three-tier lab
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    project_root: "{{ playbook_dir | dirname }}"
+    deployment_state: up
+  tasks:
+    - name: Validate deployment inputs
+      ansible.builtin.assert:
+        that:
+          - deployment_state in ['up', 'down']
+          - lookup('ansible.builtin.env', 'DEMO_DB_PASSWORD') | length > 0
+          - lookup('ansible.builtin.env', 'COMPOSE_PROJECT_NAME') | length > 0
+    - name: Converge Compose project
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + (['up', '-d', '--build', '--wait'] if deployment_state == 'up' else ['down']) }}"
+        chdir: "{{ project_root }}"
+      register: compose
+      changed_when: >-
+        'Created' in compose.stderr or 'Recreated' in compose.stderr or
+        'Started' in compose.stderr or 'Removed' in compose.stderr
+    - name: Check application health and tier isolation
+      tags: [smoke]
+      ansible.builtin.command:
+        argv: [bash, scripts/smoke.sh]
+        chdir: "{{ project_root }}"
+      changed_when: false
+      when: deployment_state == 'up'

@@ -1,0 +1,67 @@
+name: AWS three-tier lab
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+    inputs:
+      localstack:
+        description: Run the optional LocalStack S3 test
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.0
+      - run: terraform fmt -check -recursive
+      - name: Validate cloud topology using mocked AWS
+        run: |
+          # Init verifies the pinned provider and records the runner's platform checksum.
+          terraform -chdir=infra/aws init -input=false
+          terraform -chdir=infra/aws validate
+          terraform -chdir=infra/aws test
+      - name: Validate emulator configuration
+        run: |
+          terraform -chdir=infra/localstack init -input=false
+          terraform -chdir=infra/localstack validate
+  runtime:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROJECT_NAME: ci-three-tier
+      DEMO_PORT: 18088
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ansible-core==2.19.8
+      - name: Generate an ephemeral demo database password
+        run: |
+          secret="$(openssl rand -hex 24)"
+          echo "::add-mask::$secret"
+          echo "DEMO_DB_PASSWORD=$secret" >> "$GITHUB_ENV"
+      - name: Deploy with Ansible and run application and network checks
+        run: ansible-playbook -i localhost, ansible/deploy.yml
+      - if: failure()
+        run: docker compose ps
+      - if: always()
+        run: docker compose down --volumes
+  localstack:
+    if: github.event_name == 'workflow_dispatch' && inputs.localstack
+    runs-on: ubuntu-latest
+    env:
+      LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
+      COMPOSE_PROJECT_NAME: ci-three-tier-localstack
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.0
+      - run: bash scripts/localstack-smoke.sh
+      - if: always()
+        run: docker compose -f compose.localstack.yaml down
